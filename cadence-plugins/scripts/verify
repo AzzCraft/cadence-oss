@@ -6,6 +6,64 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 export PYTHONDONTWRITEBYTECODE=1
 
+if [[ $# -gt 1 || ( -n "${1:-}" && "${1:-}" != "--manifests-only" ) ]]; then
+    echo "Usage: bash scripts/verify [--manifests-only]" >&2
+    exit 2
+fi
+
+echo "[cadence-plugins] verify manifests"
+python3 - <<'PYMANIFEST'
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd()
+sys.path.insert(0, str(root.parent / "cadence-protocol"))
+from tools.validate import validate_plugin_manifest
+
+manifests_dir = Path('manifests')
+if not manifests_dir.is_dir():
+    raise SystemExit('manifests/ directory not found')
+
+required_keys = ['schemaVersion', 'pluginId', 'version', 'kind', 'protocol', 'runtime', 'compatWindow', 'sandboxProfile', 'permissions']
+manifests = sorted(manifests_dir.glob('*.json'))
+if not manifests:
+    raise SystemExit('no plugin manifests')
+for m in manifests:
+    data = json.loads(m.read_text(encoding="utf-8"))
+    validate_plugin_manifest(data)
+    if not isinstance(data, dict):
+        raise SystemExit(f'{m.name}: manifest must be a mapping')
+    if not isinstance(data.get('pluginId'), str) or not data['pluginId']:
+        raise SystemExit(f'{m.name}: pluginId must be a non-empty string')
+    if not isinstance(data.get('capabilities'), list) or not data['capabilities']:
+        raise SystemExit(f'{m.name}: capabilities must be a non-empty list')
+    missing = [k for k in required_keys if k not in data]
+    if missing:
+        raise SystemExit(f'{m.name}: missing keys: {missing}')
+    if data['sandboxProfile'] != 'readonly-no-network':
+        raise SystemExit(f'{m.name}: sandboxProfile must be readonly-no-network')
+    perms = data['permissions']
+    if perms.get('network') is not False:
+        raise SystemExit(f'{m.name}: permissions.network must be false')
+    if 'envRead' not in perms:
+        raise SystemExit(f'{m.name}: permissions.envRead missing')
+    cw = data['compatWindow']
+    if 'minProtocol' not in cw:
+        raise SystemExit(f'{m.name}: compatWindow missing minProtocol')
+    entry = data.get("entryPoint", data.get("entrypoint"))
+    if not (m.parent / entry).resolve().is_file():
+        raise SystemExit(f"{m.name}: entrypoint file does not exist: {entry}")
+    print(f'  OK: {m.name} ({data["pluginId"]} v{data["version"]})')
+
+print('OK: all manifests valid')
+PYMANIFEST
+
+
+if [[ "${1:-}" == "--manifests-only" ]]; then
+    exit 0
+fi
+
 echo "[cadence-plugins] self-test ts + python plugins"
 python3 - <<'PY'
 import json, subprocess, tempfile
@@ -72,44 +130,6 @@ with tempfile.TemporaryDirectory() as d:
 print('OK: plugins produce deterministic violations')
 PY
 
-echo "[cadence-plugins] verify manifests"
-python3 - <<'PYMANIFEST'
-import json
-from pathlib import Path
-
-manifests_dir = Path('manifests')
-if not manifests_dir.is_dir():
-    raise SystemExit('manifests/ directory not found')
-
-required_keys = ['schemaVersion', 'pluginId', 'version', 'kind', 'protocol', 'entrypoint', 'runtime', 'compatWindow', 'sandboxProfile', 'permissions']
-manifests = sorted(manifests_dir.glob('*.json'))
-if not manifests:
-    raise SystemExit('no plugin manifests')
-for m in manifests:
-    data = json.loads(m.read_text())
-    if not isinstance(data, dict):
-        raise SystemExit(f'{m.name}: manifest must be a mapping')
-    if not isinstance(data.get('pluginId'), str) or not data['pluginId']:
-        raise SystemExit(f'{m.name}: pluginId must be a non-empty string')
-    if not isinstance(data.get('capabilities'), list) or not data['capabilities']:
-        raise SystemExit(f'{m.name}: capabilities must be a non-empty list')
-    missing = [k for k in required_keys if k not in data]
-    if missing:
-        raise SystemExit(f'{m.name}: missing keys: {missing}')
-    if data['sandboxProfile'] != 'readonly-no-network':
-        raise SystemExit(f'{m.name}: sandboxProfile must be readonly-no-network')
-    perms = data['permissions']
-    if perms.get('network') is not False:
-        raise SystemExit(f'{m.name}: permissions.network must be false')
-    if 'envRead' not in perms:
-        raise SystemExit(f'{m.name}: permissions.envRead missing')
-    cw = data['compatWindow']
-    if 'minProtocol' not in cw:
-        raise SystemExit(f'{m.name}: compatWindow missing minProtocol')
-    print(f'  OK: {m.name} ({data["pluginId"]} v{data["version"]})')
-
-print('OK: all manifests valid')
-PYMANIFEST
 
 python3 -B -m pytest -q -p no:cacheprovider tests
 

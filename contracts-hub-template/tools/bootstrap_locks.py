@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap template lock files with release version values.
+"""Update legacy template version records, not a current Suite source closure.
 
 Usage:
     python3 tools/bootstrap_locks.py --suite-version 1.0.0 --cadence-version 1.0.0

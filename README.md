@@ -1,7 +1,7 @@
 # Cadence OSS
 
 Cadence OSS is an offline verification command-line runtime. The current source
-candidate is **1.2.0-beta.1**, with reference support for DAS Standard 1.5.0-beta.1.
+candidate is **1.2.0-beta.2**, with explicit DAS Standard 1.5.0-beta.2 and historical Beta1 readers.
 It includes exact contract consumers, applicability resolution and Linux reference
 samples. Final installed beta acceptance and publication remain unfinished.
 

@@ -6,7 +6,7 @@
   "kind": "bridge",
   "language": "typescript",
   "protocol": "1.0.0",
-  "entrypoint": "index.mjs",
+  "entrypoint": "../bridge/eslint/index.mjs",
   "runtime": "node",
   "capabilities": ["verify", "eslint-delegation"],
   "sandboxProfile": "readonly-no-network",

@@ -143,12 +143,16 @@ func CheckApprovedFacts(input any) (map[string]any, error) {
 	}
 	catalog := request["catalog"].(map[string]any)
 	requirements := request["requirementsCatalog"].(map[string]any)
+	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"])
+	if !supported {
+		return nil, factsRejected("unsupported_catalog")
+	}
 	catalogDigest, err := exactjson.Digest(catalog)
-	if err != nil || catalogDigest != supportedModuleDigest || payload["catalogDigest"] != catalogDigest || payload["standardVersion"] != catalog["standardVersion"] {
+	if err != nil || catalogDigest != modulePin || payload["catalogDigest"] != catalogDigest || payload["standardVersion"] != catalog["standardVersion"] {
 		return nil, factsRejected("unsupported_catalog")
 	}
 	requirementsDigest, err := exactjson.DigestCatalog(requirements)
-	if err != nil || requirementsDigest != supportedRequirementsDigest || payload["requirementsCatalogDigest"] != requirementsDigest {
+	if err != nil || requirementsDigest != requirementsPin || payload["requirementsCatalogDigest"] != requirementsDigest {
 		return nil, factsRejected("unsupported_catalog")
 	}
 	// Consume only the very payload whose native bytes were verified. Do not

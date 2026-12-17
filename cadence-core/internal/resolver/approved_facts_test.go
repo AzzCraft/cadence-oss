@@ -28,7 +28,9 @@ func factsFixture(t *testing.T) (map[string]any, map[string]any) {
 		t.Fatal(err)
 	}
 	vector := parsed.(map[string]any)
-	input := leafRequest(t)
+	// The signed vector remains Beta1; never pair its old signatures with a
+	// regenerated current catalog. Beta2 vectors are explicitly rebound/resigned.
+	input := beta1Request(t)
 	return map[string]any{"contractIdentity": "das-approved-facts-preview-input/v1", "factsEnvelope": vector["envelope"],
 		"controlContext": vector["controlContext"], "catalog": input["catalog"], "requirementsCatalog": input["requirementsCatalog"]}, vector["payload"].(map[string]any)
 }

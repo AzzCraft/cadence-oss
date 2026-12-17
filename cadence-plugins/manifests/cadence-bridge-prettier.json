@@ -6,7 +6,7 @@
   "kind": "bridge",
   "language": "typescript",
   "protocol": "1.0.0",
-  "entrypoint": "index.mjs",
+  "entrypoint": "../bridge/prettier/index.mjs",
   "runtime": "node",
   "capabilities": ["verify", "formatting-check"],
   "sandboxProfile": "readonly-no-network",

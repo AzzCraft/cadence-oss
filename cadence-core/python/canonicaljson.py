@@ -1,11 +1,12 @@
-"""DAS-04-003 Python reference for canonical JSON used by cadence runtime.
+"""Legacy Python serialization reference retained for historical tests.
 
-This module is the test/CI-side reference. The canonical Go implementation
-lives at ``cadence-core/internal/canonicaljson/``; both MUST produce the
-same byte sequence for the same input so that hash chains match across
-languages.
+This helper preserves the bytes expected by existing Python fixtures. It is
+not a cross-language byte-equivalence or RFC 8785/JCS contract. The runtime
+implementation lives at ``cadence-core/internal/canonicaljson/``; string
+escaping and number formatting may differ from this helper. New wire-format
+claims require the selected protocol's contract and conformance tests.
 
-Rules:
+Historical Python rules:
     - object keys sorted lexicographically (UTF-8 codepoint order)
     - strings escaped with the JSON spec subset (no \\u for non-ASCII unless
       necessary)
@@ -35,7 +36,7 @@ def _encode(value: Any) -> str:
     if isinstance(value, float):
         if math.isnan(value) or math.isinf(value):
             raise ValueError("NaN/Infinity not allowed in canonical JSON")
-        # int-valued floats serialise without trailing .0 to match Go.
+        # Preserve the historical Python encoding of int-valued floats.
         if value.is_integer():
             return str(int(value))
         return repr(value)
