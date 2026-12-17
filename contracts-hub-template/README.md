@@ -33,3 +33,11 @@ Contract schemas and semantic checks are bundled; the result does not change
 when a neighboring `cadence-protocol` checkout is present or absent. Schema
 references resolve only to the delivered local resources, without network access.
 `contracts/scripts/compatibility_runner.py` can be invoked from any directory.
+
+## Version record boundary
+
+`suite_version_closure.json` and `tools/bootstrap_locks.py` retain this template's
+legacy local version-record format. They do not establish the current Suite
+source closure, installation identity, or release qualification. For a current
+Suite adoption, use the Suite's existing lock/closure workflow with the actual
+component sources. Updating these example version strings is not that workflow.

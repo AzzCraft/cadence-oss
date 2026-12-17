@@ -2,29 +2,50 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://azzcraft.com/cadence/schemas/plugin_manifest.schema.json",
   "title": "PluginManifest",
+  "description": "Plugin metadata, including the fields consumed by Cadence Core. Official distribution policy is checked separately; metadata is not permission to execute a plugin.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "schemaVersion": { "$ref": "common.schema.json#/$defs/semver" },
-    "pluginId": { "type": "string" },
+    "pluginId": { "type": "string", "minLength": 1 },
     "displayName": { "type": "string" },
     "version": { "$ref": "common.schema.json#/$defs/semver" },
     "kind": { "type": "string" },
     "language": { "type": "string" },
     "protocol": { "type": "string" },
-    "entryPoint": { "type": "string" },
-    "entrypoint": { "type": "string" },
-    "runtime": { "type": "string" },
+    "entryPoint": { "type": "string", "minLength": 1 },
+    "entrypoint": { "type": "string", "minLength": 1, "description": "Legacy spelling accepted by Core; if both spellings are supplied, their values must agree." },
+    "runtime": { "type": "string", "minLength": 1 },
     "capabilities": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": { "type": "string", "minLength": 1 }
     },
     "timeoutMs": { "type": "integer", "minimum": 0 },
     "compatWindow": {
       "type": "object",
       "properties": {
         "from": { "type": "string", "format": "date-time" },
-        "until": { "type": "string", "format": "date-time" }
+        "until": { "type": "string", "format": "date-time" },
+        "minProtocol": { "type": "string", "minLength": 1 },
+        "maxProtocol": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sandboxProfile": { "type": "string", "minLength": 1 },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["network"],
+      "properties": {
+        "network": { "type": "boolean" },
+        "filesystem": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "read": { "type": "array", "items": { "type": "string" } },
+            "write": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "envRead": { "type": "array", "items": { "type": "string" } }
       }
     },
     "envAllowlist": {
@@ -32,5 +53,6 @@
       "items": { "type": "string" }
     }
   },
-  "required": ["schemaVersion", "pluginId", "entryPoint", "capabilities"]
+  "required": ["schemaVersion", "pluginId", "capabilities"],
+  "anyOf": [{ "required": ["entryPoint"] }, { "required": ["entrypoint"] }]
 }

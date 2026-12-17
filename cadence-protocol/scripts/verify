@@ -184,18 +184,21 @@ for family in SCHEMA_ONLY_FIXTURES:
     if not schema_path.exists():
         raise SystemExit(f"FAIL: schema not found for fixture family: {schema_path}")
     schema = json.loads(schema_path.read_text(encoding='utf-8'))
-    required_keys = schema.get('required', [])
+    from jsonschema import FormatChecker
+    from jsonschema.validators import validator_for
+    validator_class = validator_for(schema)
+    validator_class.check_schema(schema)
+    validator = validator_class(schema, format_checker=FormatChecker())
     for fp in sorted(valid_dir.glob('*.json')):
         inst = json.loads(fp.read_text(encoding='utf-8'))
-        for k in required_keys:
-            if k not in inst:
-                raise SystemExit(f"FAIL: valid fixture {fp} missing required key '{k}'")
+        errors = list(validator.iter_errors(inst))
+        if errors:
+            raise SystemExit(f"FAIL: valid fixture {fp}: {errors[0].message}")
         fixture_count += 1
     for fp in sorted(invalid_dir.glob('*.json')):
         inst = json.loads(fp.read_text(encoding='utf-8'))
-        missing = [k for k in required_keys if k not in inst]
-        if not missing:
-            raise SystemExit(f"FAIL: invalid fixture {fp} satisfies all required keys (should be invalid)")
+        if validator.is_valid(inst):
+            raise SystemExit(f"FAIL: invalid fixture {fp} satisfies its complete schema (should be invalid)")
         fixture_count += 1
 
 print(f"OK: {fixture_count} fixtures validated")

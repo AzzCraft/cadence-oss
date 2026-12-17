@@ -6,7 +6,7 @@
   "kind": "bridge",
   "language": "python",
   "protocol": "1.0.0",
-  "entrypoint": "plugin.py",
+  "entrypoint": "../bridge/ruff/plugin.py",
   "runtime": "python3",
   "capabilities": ["verify", "ruff-delegation"],
   "sandboxProfile": "readonly-no-network",

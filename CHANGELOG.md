@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0-beta.2 — Unpublished local candidate, 2026-12-11
+
+- Read actual Beta2 module and requirement catalogs through v3; keep independent Beta1 pins.
+- Reject unknown editions, mixed catalog bodies and mismatched approved facts.
+- Return the selected requirements digest and embed the component VERSION.
+
+
 ## v1.2.0-beta.1 — Unreleased
 
 - Add the DAS Standard 1.5 reference contracts, exact JSON/current-signature

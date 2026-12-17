@@ -51,6 +51,20 @@ var supportedRequirementsDigest string
 var supportedModuleDigest string
 var compileError error
 
+// Only explicitly reviewed editions are supported. Historical JCS identities
+// come from Standard's frozen Beta1 content archive, never from today's writer.
+func supportedCatalogPair(edition any) (string, string, bool) {
+	switch edition {
+	case "1.5.0-beta.1":
+		return "sha256:f4a5baa6c6376cfe38c528e5c08204fd98693daf5deb2e75832f9b04105d7689",
+			"sha256:d7a698bb7dea7d91b487f0a96d2790b3f5340fd07d13329822df218d15337823", true
+	case "1.5.0-beta.2":
+		return supportedModuleDigest, supportedRequirementsDigest, true
+	default:
+		return "", "", false
+	}
+}
+
 func schemas() error {
 	once.Do(func() {
 		compiler := jsonschema.NewCompiler()
@@ -254,6 +268,10 @@ func Preview(input any) (map[string]any, error) {
 	if err := compiledCatalog.Validate(catalog); err != nil {
 		return nil, errors.New("resolver: invalid exact module catalog")
 	}
+	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"])
+	if !supported {
+		return nil, errors.New("resolver: unsupported Standard edition")
+	}
 	modules := map[string]map[string]any{}
 	owners := map[string]string{}
 	for _, raw := range catalog["modules"].([]any) {
@@ -324,7 +342,7 @@ func Preview(input any) (map[string]any, error) {
 	leaves := map[string]map[string]any{}
 	if v2 || v3 {
 		moduleDigest, err := exactjson.Digest(catalog)
-		if v3 && (err != nil || moduleDigest != supportedModuleDigest) {
+		if v3 && (err != nil || moduleDigest != modulePin) {
 			return nil, errors.New("resolver: unsupported module catalog identity")
 		}
 		requirements := request["requirementsCatalog"].(map[string]any)
@@ -336,7 +354,7 @@ func Preview(input any) (map[string]any, error) {
 			return nil, errors.New("resolver: unsupported catalog/output combination")
 		}
 		digest, err := exactjson.DigestCatalog(requirements)
-		if err != nil || digest != supportedRequirementsDigest {
+		if err != nil || digest != requirementsPin {
 			return nil, errors.New("resolver: unsupported requirement catalog identity")
 		}
 		// schemas already validates the immutable embedded catalog. Exact JCS
@@ -476,7 +494,7 @@ func Preview(input any) (map[string]any, error) {
 			})
 		}
 		output["contractIdentity"] = "das-bundle-preview/v2"
-		output["requirementsCatalogDigest"] = supportedRequirementsDigest
+		output["requirementsCatalogDigest"] = requirementsPin
 		output["leafMigrationComplete"] = false
 		output["requirementTrace"] = requirementTrace
 		output["limitations"] = []any{"facts_are_unapproved_proposals", "requirement_leaf_migration_incomplete", "protected_resolution_not_enabled"}

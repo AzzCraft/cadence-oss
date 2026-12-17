@@ -241,8 +241,9 @@ func TestOriginalPlaybookEventsRetainAlternativesAndDenialIndependentDuties(t *t
 		"surface.ui": true, "surface.hfvi": false,
 		"activity.ui_judgement_review": true, "permission.ui_review_approved": false,
 		"ui.p1_finding": true, "ui.p1_deferred": false,
-		"activity.bdd_scenario": true, "scenario.tier_2": true, "scenario.live_services_used": false,
-		"activity.critical_workflow": true, "scenario.automation_short_term_infeasible": true,
+		"activity.bdd_scenario": true, "scenario.tier_2": false, "scenario.live_service_check": true,
+		"permission.live_service_approved": false,
+		"activity.critical_workflow":       true, "scenario.automation_short_term_infeasible": true,
 		"activity.migration_production_cutover": true, "pipeline.tier_0_or_1": false,
 		"change.breaking_persisted_or_cross_repo_contract": false,
 		"change.coupled_multi_module_refactor":             false,
@@ -275,10 +276,19 @@ func TestOriginalPlaybookEventsRetainAlternativesAndDenialIndependentDuties(t *t
 	if leafStates(t, input)["das.interaction.standard-ui.review.judgement-human"] != "false" {
 		t.Fatal("headless was forced into human UI review")
 	}
-	delete(values, "scenario.tier_2")
+	// Live-service precautions follow the actual activity, independently of
+	// determinism tier or whether permission was granted. Offline Tier 2 does
+	// not acquire a live-service duty; unknown activity is not an exemption.
+	values["scenario.tier_2"] = true
+	values["scenario.live_service_check"] = false
+	setFacts(input, values)
+	if leafStates(t, input)["das.architecture-modularity.bdd.tier2-isolated"] != "false" {
+		t.Fatal("offline Tier 2 acquired a live-service duty")
+	}
+	delete(values, "scenario.live_service_check")
 	setFacts(input, values)
 	if leafStates(t, input)["das.architecture-modularity.bdd.tier2-isolated"] != "unknown" {
-		t.Fatal("missing scenario tier became an exemption")
+		t.Fatal("missing live-service activity became an exemption")
 	}
 	input["facts"] = append(input["facts"].([]any), map[string]any{
 		"key": "change.production_adapter_or_prompt_migration", "value": false,

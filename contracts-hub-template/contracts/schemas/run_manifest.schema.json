@@ -3,7 +3,7 @@
   "$id": "https://azzcraft.com/cadence/schemas/run_manifest.schema.json",
   "title": "RunManifest",
   "type": "object",
-  "additionalProperties": true,
+  "additionalProperties": false,
   "not": {
     "required": [
       "manifestHash"

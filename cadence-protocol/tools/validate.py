@@ -445,12 +445,14 @@ def validate_envelope(e: Dict[str, Any]) -> None:
 
 def validate_plugin_manifest(m: Dict[str, Any]) -> None:
     _protocol_version(m)
-    _require_str(m, 'pluginId')
-    _require_str(m, 'entryPoint')
-    caps = _require_list(m, 'capabilities')
-    for item in caps:
-        if not isinstance(item, str) or not item:
-            raise ValueError('capabilities must be string[]')
+    _schema('plugin_manifest', m)
+    if not m['pluginId'].strip():
+        raise ValueError('pluginId must be non-empty')
+    if 'entryPoint' in m and 'entrypoint' in m and m['entryPoint'] != m['entrypoint']:
+        raise ValueError('entryPoint and entrypoint must agree when both are present')
+    entry = m.get('entryPoint', m.get('entrypoint'))
+    if not entry.strip():
+        raise ValueError('entryPoint or entrypoint must be non-empty')
 
 
 def validate_plugin_registry_index(r: Dict[str, Any]) -> None:
