@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1-beta.2 — 2026-12-18
+
+Read the 4.0.0 requirement catalog for DAS Standard 1.5.0-beta.3. Preserve the exact Beta1 and Beta2 catalog pairs and reject mixed editions.
+
 ## 1.2.0-beta.2 — 2026-12-17
 
 - Read actual Beta2 module and requirement catalogs through v3; keep independent Beta1 pins.

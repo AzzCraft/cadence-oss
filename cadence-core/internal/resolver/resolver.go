@@ -52,13 +52,16 @@ var supportedModuleDigest string
 var compileError error
 
 // Only explicitly reviewed editions are supported. Historical JCS identities
-// come from Standard's frozen Beta1 content archive, never from today's writer.
+// come from the frozen Beta1 archive and the published Beta2 catalogs.
 func supportedCatalogPair(edition any) (string, string, bool) {
 	switch edition {
 	case "1.5.0-beta.1":
 		return "sha256:f4a5baa6c6376cfe38c528e5c08204fd98693daf5deb2e75832f9b04105d7689",
 			"sha256:d7a698bb7dea7d91b487f0a96d2790b3f5340fd07d13329822df218d15337823", true
 	case "1.5.0-beta.2":
+		return "sha256:b78b6d03b98cfcf498d1f86179d38e60248bf586e289f369a6fad1a4ae1bef2a",
+			"sha256:2bd727ecd080d1056644055e470228a9203da53a6f3b25649dd6dcfda9ddc1df", true
+	case "1.5.0-beta.3":
 		return supportedModuleDigest, supportedRequirementsDigest, true
 	default:
 		return "", "", false
