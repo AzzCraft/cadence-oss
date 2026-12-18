@@ -143,7 +143,7 @@ func CheckApprovedFacts(input any) (map[string]any, error) {
 	}
 	catalog := request["catalog"].(map[string]any)
 	requirements := request["requirementsCatalog"].(map[string]any)
-	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"])
+	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"], requirements)
 	if !supported {
 		return nil, factsRejected("unsupported_catalog")
 	}

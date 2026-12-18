@@ -50,7 +50,7 @@ func TestBetaEditionsKeepTheirExactIdentity(t *testing.T) {
 		edition string
 		input   map[string]any
 	}{
-		{"1.5.0-beta.1", beta1Request(t)}, {"1.5.0-beta.4", leafRequest(t)},
+		{"1.5.0-beta.1", beta1Request(t)}, {"1.5.0-beta.2", leafRequest(t)},
 	} {
 		t.Run(item.edition, func(t *testing.T) {
 			result, err := Preview(item.input)
@@ -95,10 +95,10 @@ func TestBetaMixedChangedAndFutureCatalogsReject(t *testing.T) {
 }
 
 func TestBetaSignedFactsBindTheSelectedCatalogPair(t *testing.T) {
-	for _, edition := range []string{"1.5.0-beta.1", "1.5.0-beta.4"} {
+	for _, edition := range []string{"1.5.0-beta.1", "1.5.0-beta.2"} {
 		t.Run(edition, func(t *testing.T) {
 			input, payload := factsFixture(t)
-			if edition == "1.5.0-beta.4" {
+			if edition == "1.5.0-beta.2" {
 				current := leafRequest(t)
 				input["catalog"], input["requirementsCatalog"] = current["catalog"], current["requirementsCatalog"]
 				payload["standardVersion"] = edition
@@ -113,7 +113,17 @@ func TestBetaSignedFactsBindTheSelectedCatalogPair(t *testing.T) {
 			if result["preview"].(map[string]any)["standardVersion"] != edition {
 				t.Fatal("signed edition rebound")
 			}
-			if edition == "1.5.0-beta.4" {
+			if edition == "1.5.0-beta.2" {
+				// Re-signing a relabeled development catalog cannot make it
+				// the published Beta2 catalog.
+				originalEnvelope := input["factsEnvelope"]
+				input["requirementsCatalog"].(map[string]any)["schemaVersion"] = "3.0.0"
+				payload["requirementsCatalogDigest"], _ = exactjson.DigestCatalog(input["requirementsCatalog"])
+				signFacts(t, input, payload, 1)
+				if _, err := CheckApprovedFacts(input); err == nil || err.Error() != factsRejected("unsupported_catalog").Error() {
+					t.Fatalf("expected relabeled Beta2 catalog rejection, got %v", err)
+				}
+				input["factsEnvelope"] = originalEnvelope
 				input["requirementsCatalog"] = beta1Request(t)["requirementsCatalog"]
 			} else {
 				input["requirementsCatalog"] = leafRequest(t)["requirementsCatalog"]

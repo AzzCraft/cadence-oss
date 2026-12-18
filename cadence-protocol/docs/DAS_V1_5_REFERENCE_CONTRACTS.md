@@ -71,7 +71,9 @@ New identities currently implemented:
 
 ## Complete requirement preview
 
-The current requirement catalog has schemaVersion `4.0.0`, 1,745 legacy leaves
+The published Beta2 requirement catalog uses schemaVersion `3.0.0`. The
+development catalog uses `4.0.0`. The resolver checks both catalog digests
+against the selected pair. Both catalogs have 1,745 legacy leaves
 and 978 edition leaves (2,723 total), mapping 518 legacy carriers. Current full
 input/output identities are `das-bundle-preview-input/v3` and
 `das-bundle-preview/v3`. Historical v1/v2 contracts retain their declared reading
