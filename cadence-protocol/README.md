@@ -40,7 +40,7 @@ fixtures to a tool release number.
 | Historical native inventory | `schemaVersion=1.0.0`, native chain `cadence-run/v1` | Go `cadence-run/v1`; Python `native-inventory/v1` (schema only) |
 | Current native inventory | `schemaVersion=cadence-evidence-bundle/v2`, `chainProfile=cadence-run/v1` | Go `cadence-run/v2`; Python `native-inventory/v2` (schema only) |
 | Current DAS preview input/result | `contractIdentity=das-bundle-preview-input/v3` / `das-bundle-preview/v3` | `cadence resolve --preview` |
-| Standard requirement catalog | `schemaVersion=3.0.0` | Complete-catalog resolver |
+| Standard requirement catalog | `schemaVersion=4.0.0` | Complete-catalog resolver |
 | Tool release | `1.2.0-beta.1` | `cadence version --json`; separate from schema identity |
 
 Breaking contract changes require a new applicable major/identity. Native v2
