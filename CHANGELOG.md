@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0-beta.2 — Unpublished local candidate, 2026-12-11
+## 1.2.0-beta.2 — 2026-12-17
 
 - Read actual Beta2 module and requirement catalogs through v3; keep independent Beta1 pins.
 - Reject unknown editions, mixed catalog bodies and mismatched approved facts.
