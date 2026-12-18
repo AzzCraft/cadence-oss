@@ -51,20 +51,20 @@ var supportedRequirementsDigest string
 var supportedModuleDigest string
 var compileError error
 
-// Only explicitly reviewed editions are supported. Historical JCS identities
-// come from the frozen Beta1 archive and the previous published catalogs.
-func supportedCatalogPair(edition any) (string, string, bool) {
+// Historical JCS identities come from the frozen Beta1 archive and the
+// published Beta2 catalogs. Both digests must match the selected pair.
+func supportedCatalogPair(edition any, requirements map[string]any) (string, string, bool) {
 	switch edition {
 	case "1.5.0-beta.1":
 		return "sha256:f4a5baa6c6376cfe38c528e5c08204fd98693daf5deb2e75832f9b04105d7689",
 			"sha256:d7a698bb7dea7d91b487f0a96d2790b3f5340fd07d13329822df218d15337823", true
 	case "1.5.0-beta.2":
-		return "sha256:b78b6d03b98cfcf498d1f86179d38e60248bf586e289f369a6fad1a4ae1bef2a",
-			"sha256:2bd727ecd080d1056644055e470228a9203da53a6f3b25649dd6dcfda9ddc1df", true
-	case "1.5.0-beta.3":
-		return "sha256:e55820c6d39f68eb208bff7ba5ebee1f6bdf4d29fb38d2f70c976fe4aeea19d2",
-			"sha256:74617f472d6dfe2449050817f80933b45a4bf29cd939403353a77eac0d07e890", true
-	case "1.5.0-beta.4":
+		// The published Beta2 used schema 3. The corrected development
+		// catalog uses schema 4 and is pinned by this binary's embedded data.
+		if requirements["schemaVersion"] == "3.0.0" {
+			return "sha256:b78b6d03b98cfcf498d1f86179d38e60248bf586e289f369a6fad1a4ae1bef2a",
+				"sha256:2bd727ecd080d1056644055e470228a9203da53a6f3b25649dd6dcfda9ddc1df", true
+		}
 		return supportedModuleDigest, supportedRequirementsDigest, true
 	default:
 		return "", "", false
@@ -274,7 +274,8 @@ func Preview(input any) (map[string]any, error) {
 	if err := compiledCatalog.Validate(catalog); err != nil {
 		return nil, errors.New("resolver: invalid exact module catalog")
 	}
-	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"])
+	requirements, _ := request["requirementsCatalog"].(map[string]any)
+	modulePin, requirementsPin, supported := supportedCatalogPair(catalog["standardVersion"], requirements)
 	if !supported {
 		return nil, errors.New("resolver: unsupported Standard edition")
 	}
@@ -351,7 +352,6 @@ func Preview(input any) (map[string]any, error) {
 		if v3 && (err != nil || moduleDigest != modulePin) {
 			return nil, errors.New("resolver: unsupported module catalog identity")
 		}
-		requirements := request["requirementsCatalog"].(map[string]any)
 		// The old closed v2 output promises incomplete mapping. Never emit a
 		// complete catalog through that identity, or infer support from a version
 		// range. Historical v2 records remain readable by their own schemas.
@@ -363,10 +363,8 @@ func Preview(input any) (map[string]any, error) {
 		if err != nil || digest != requirementsPin {
 			return nil, errors.New("resolver: unsupported requirement catalog identity")
 		}
-		// schemas already validates the immutable embedded catalog. Exact JCS
-		// identity binds this input to that same object, including every field
-		// and predicate. Validate it once, rather than rescan every schema
-		// branch for each call; an unpinned catalog is always rejected above.
+		// Exact JCS identity binds every field and predicate to its reviewed
+		// catalog, including historical catalogs with a different schema.
 		if requirements["standardVersion"] != catalog["standardVersion"] || requirements["baselineSha256"] != catalog["baselineSha256"] {
 			return nil, errors.New("resolver: requirement and module catalog identities differ")
 		}

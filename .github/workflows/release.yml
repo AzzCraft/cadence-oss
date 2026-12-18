@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       materials_artifact_id:
-        description: "Prepared offline build materials artifact ID for the selected Beta2 tool release"
+        description: "Prepared offline build materials artifact ID for 1.2.0-beta.2"
         required: false
         type: string
       materials_run_id:
@@ -282,7 +282,7 @@ jobs:
   build_tools:
     name: build fixed beta tool without signing credentials
     needs: validate
-    if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' || needs.validate.outputs.version == '1.2.1-beta.2' || needs.validate.outputs.version == '1.2.2-beta.2' }}
+    if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' }}
     permissions:
       contents: read
       actions: read
@@ -388,7 +388,7 @@ jobs:
           version="$(git -C tag-source show HEAD:VERSION | tr -d '\r\n')"
           commit="$(git -C tag-source rev-parse "$REQUESTED_TAG^{commit}")"
           tag_object="$(git -C tag-source rev-parse "refs/tags/$REQUESTED_TAG")"
-          [[ ( "$version" == '1.2.0-beta.2' || "$version" == '1.2.1-beta.2' || "$version" == '1.2.2-beta.2' ) && "$REQUESTED_TAG" == "v$version" ]]
+          [[ "$version" == '1.2.0-beta.2' && "$REQUESTED_TAG" == "v$version" ]]
           [[ "$(git -C tag-source cat-file -t "$tag_object")" == tag ]]
           [[ "$commit" == "$EXPECTED_COMMIT" && "$tag_object" == "$EXPECTED_TAG_OBJECT" ]]
           [[ "$(git -C tag-source rev-parse HEAD)" == "$commit" ]]
@@ -409,7 +409,7 @@ jobs:
               with target.open('xb') as f:f.write(git('cat-file','blob',oid))
               os.chmod(target,0o755 if mode=='100755' else 0o644)
           PY
-          python3 -I -B build-control/tools/release/build_tool_assets.py --component cadence-oss --version "$version" \
+          python3 -I -B build-control/tools/release/build_tool_assets.py --component cadence-oss \
             --source "$RUNNER_TEMP/tool-source" --source-commit "$commit" --control-commit "$control" \
             --materials "$RUNNER_TEMP/tool-materials/build-materials.json" --materials-sha256 "$MATERIAL_SHA" \
             --materials-root "$RUNNER_TEMP/tool-materials" --out "$RUNNER_TEMP/tool-build" \
@@ -601,14 +601,14 @@ jobs:
             -cf "$bundle" -C "$ARTIFACT_DIR" "$archive_name" "$sbom_name" release-manifest.json SHA256SUMS
           printf 'bundle=%s\n' "$bundle" >> "$GITHUB_OUTPUT"
       - name: Download protected tool asset by immutable artifact ID
-        if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' || needs.validate.outputs.version == '1.2.1-beta.2' || needs.validate.outputs.version == '1.2.2-beta.2' }}
+        if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: "${{ needs.build_tools.outputs.artifact_id }}"
           merge-multiple: true
           path: "${{ runner.temp }}/protected-tool"
       - name: Bind derived payload without executing candidate or compiler
-        if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' || needs.validate.outputs.version == '1.2.1-beta.2' || needs.validate.outputs.version == '1.2.2-beta.2' }}
+        if: ${{ needs.validate.outputs.version == '1.2.0-beta.2' }}
         shell: bash
         env:
           VERSION: "${{ needs.validate.outputs.version }}"
