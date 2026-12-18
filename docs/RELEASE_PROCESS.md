@@ -46,7 +46,7 @@ because a local or CI validation run completed.
 
 ## Fixed beta offline materials
 
-The Beta2 build of `1.2.1-beta.2` requires all three dispatch inputs
+The Beta2 build of `1.2.2-beta.2` requires all three dispatch inputs
 `materials_artifact_id`, `materials_run_id`, and `materials_sha256`. They remain
 optional in the workflow declaration for historical versions; do not supply
 empty values for this beta or change the historical validation route.

@@ -1,8 +1,8 @@
 # Cadence OSS
 
 Cadence OSS is an offline verification command-line runtime. The
-[1.2.1-beta.2 public prerelease](https://github.com/AzzCraft/cadence-oss/releases/tag/v1.2.1-beta.2)
-reads DAS Standard 1.5.0-beta.3 and the pinned Beta1 and Beta2 inputs.
+[1.2.2-beta.2 public prerelease](https://github.com/AzzCraft/cadence-oss/releases/tag/v1.2.2-beta.2)
+reads DAS Standard 1.5.0-beta.4 and the three preceding pinned editions.
 It includes exact contract consumers, applicability resolution and Linux reference
 samples. Final acceptance of the installed reference environment remains open.
 
