@@ -763,7 +763,7 @@ func verifyCmd(args []string) {
 			Code:      "cadence.verify.failed",
 			Kind:      "invalidArgument",
 			Message:   "verify found P0 violations",
-			Retryable: false,
+			Retryable: new(false),
 			Details: map[string]any{
 				"decision": decision,
 			},
@@ -962,17 +962,9 @@ func verifyCmd(args []string) {
 			fmt.Fprintf(os.Stderr, "protocol validate failed (run-manifest decode): %v\n", err)
 			os.Exit(2)
 		}
-		if err := evidence.ValidateRunManifest(primaryManifest); err != nil {
-			fmt.Fprintf(os.Stderr, "protocol validate failed (run-manifest): %v\n", err)
-			os.Exit(2)
-		}
 		var primaryResult evidence.PipelineResult
 		if err := json.Unmarshal(mustReadFile(resultPath), &primaryResult); err != nil {
 			fmt.Fprintf(os.Stderr, "protocol validate failed (pipeline-result decode): %v\n", err)
-			os.Exit(2)
-		}
-		if err := evidence.ValidatePipelineResult(primaryResult); err != nil {
-			fmt.Fprintf(os.Stderr, "protocol validate failed (pipeline-result): %v\n", err)
 			os.Exit(2)
 		}
 		var primaryJob evidence.JobEnvelope
@@ -980,8 +972,8 @@ func verifyCmd(args []string) {
 			fmt.Fprintf(os.Stderr, "protocol validate failed (job-envelope decode): %v\n", err)
 			os.Exit(2)
 		}
-		if err := evidence.ValidateJobEnvelope(primaryJob); err != nil {
-			fmt.Fprintf(os.Stderr, "protocol validate failed (job-envelope): %v\n", err)
+		if err := evidence.ValidateNativeRecords(primaryManifest, primaryResult, primaryJob); err != nil {
+			fmt.Fprintf(os.Stderr, "protocol validate failed (native records): %v\n", err)
 			os.Exit(2)
 		}
 	}

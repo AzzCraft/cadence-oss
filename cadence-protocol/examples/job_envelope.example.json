@@ -6,6 +6,7 @@
   "createdAt": "2026-04-08T09:00:00Z",
   "updatedAt": "2026-04-08T09:02:00Z",
   "profileId": "prod@4",
+  "configId": "cfg_01HZDEMO",
   "sideEffectsMode": "dryRun",
   "runs": [
     {

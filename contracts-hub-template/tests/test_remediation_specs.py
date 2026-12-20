@@ -205,6 +205,30 @@ class ContractsHubRemediationSpecTests(unittest.TestCase):
             self.assertNotEqual(negative.returncode, 0)
             self.assertIn('manifest refs must match', negative.stderr)
 
+    def test_protocol_records_keep_configuration_input_and_run_identity(self):
+        import runpy
+        contracts = ROOT / "contracts"
+        validate = runpy.run_path(str(contracts / "scripts/verify.py"))["validate"]
+        job = json.loads((contracts / "fixtures/job_envelope/valid/basic.json").read_text())
+        with self.assertRaisesRegex(ValueError, "configId"):
+            validate("job_envelope", dict(job, configId=" "))
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            validate("job_envelope", dict(job, schemaVersion="9.0.0"))
+        result = job["runs"][0]["result"]
+        error = dict(code="timeout", kind="timeout", message="Time limit reached", retryable=False)
+        validate("pipeline_result", dict(result, status="cancelled", error=error))
+        for field in ("code", "message"):
+            with self.assertRaisesRegex(ValueError, "error"):
+                validate("pipeline_result", dict(result, status="cancelled", error=dict(error, **{field: " "})))
+        job["runs"][0]["result"]["runId"] = "other"
+        with self.assertRaisesRegex(ValueError, "runId"):
+            validate("job_envelope", job)
+        manifest = json.loads((contracts / "fixtures/run_manifest/valid/basic.json").read_text())
+        manifest["inputRef"].pop("inputHash")
+        manifest["inputRef"]["snapshotId"] = ""
+        with self.assertRaisesRegex(ValueError, "snapshotId"):
+            validate("run_manifest", manifest)
+
     def test_cht_001_verify_script_mentions_bootstrap(self) -> None:
         text = (ROOT / "scripts" / "verify").read_text(encoding="utf-8")
         self.assertIn("bootstrap", text.lower())

@@ -21,8 +21,8 @@ const (
 )
 
 var (
-	semverRe = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	shaRe    = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	protocolV1 = regexp.MustCompile(`^1\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+	shaRe      = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
 type Correlation struct {
@@ -88,7 +88,7 @@ type ErrorEnvelope struct {
 	Code        string         `json:"code"`
 	Kind        string         `json:"kind"`
 	Message     string         `json:"message"`
-	Retryable   bool           `json:"retryable"`
+	Retryable   *bool          `json:"retryable"`
 	Details     map[string]any `json:"details,omitempty"`
 	Correlation *Correlation   `json:"correlation,omitempty"`
 }
@@ -193,14 +193,43 @@ func WriteCanonicalJSON(path string, v any) (string, error) {
 	return Sha256Prefixed(b), nil
 }
 
-func ValidateRunManifest(m RunManifest) error {
-	if !semverRe.MatchString(m.SchemaVersion) {
-		return fmt.Errorf("runManifest.schemaVersion must be semver, got %q", m.SchemaVersion)
+// ValidateNativeRecords checks the CLI's deterministic representations. Only
+// these records may omit telemetry. Never infer the profile from missing data.
+func ValidateNativeRecords(m RunManifest, r PipelineResult, j JobEnvelope) error {
+	if err := validateRunManifest(m, true); err != nil {
+		return err
 	}
-	if m.RunID == "" {
+	if err := validatePipelineResult(r, true); err != nil {
+		return err
+	}
+	return validateJobEnvelope(j, true)
+}
+
+func validateConfig(cfg ConfigRef, path string) error {
+	if strings.TrimSpace(cfg.ProfileID) == "" {
+		return fmt.Errorf("%s.profileId is required", path)
+	}
+	if strings.TrimSpace(cfg.ConfigID) == "" && cfg.ConfigHash == "" {
+		return fmt.Errorf("%s must include configId or configHash", path)
+	}
+	if cfg.ConfigHash != "" && !shaRe.MatchString(cfg.ConfigHash) {
+		return fmt.Errorf("%s.configHash must be sha256:..., got %q", path, cfg.ConfigHash)
+	}
+	return nil
+}
+
+func ValidateRunManifest(m RunManifest) error {
+	return validateRunManifest(m, false)
+}
+
+func validateRunManifest(m RunManifest, native bool) error {
+	if !protocolV1.MatchString(m.SchemaVersion) {
+		return fmt.Errorf("unsupported runManifest.schemaVersion %q", m.SchemaVersion)
+	}
+	if strings.TrimSpace(m.RunID) == "" {
 		return errors.New("runManifest.runId is required")
 	}
-	if m.CreatedAt != "" {
+	if !native || m.CreatedAt != "" {
 		if _, err := time.Parse(time.RFC3339, m.CreatedAt); err != nil {
 			return fmt.Errorf("runManifest.createdAt must be RFC3339, got %q", m.CreatedAt)
 		}
@@ -218,19 +247,13 @@ func ValidateRunManifest(m RunManifest) error {
 	if m.Contracts == nil {
 		return errors.New("runManifest.contracts is required")
 	}
-	if m.Config.ProfileID == "" {
-		return errors.New("runManifest.config.profileId is required")
-	}
-	if m.Config.ConfigID == "" && m.Config.ConfigHash == "" {
-		return errors.New("runManifest.config must include configId or configHash")
-	}
-	if m.Config.ConfigHash != "" && !shaRe.MatchString(m.Config.ConfigHash) {
-		return fmt.Errorf("runManifest.config.configHash must be sha256:..., got %q", m.Config.ConfigHash)
+	if err := validateConfig(m.Config, "runManifest.config"); err != nil {
+		return err
 	}
 	if m.InputRef.RawInputID == "" {
 		return errors.New("runManifest.inputRef.rawInputId is required")
 	}
-	if m.InputRef.InputHash == "" && m.InputRef.SnapshotID == "" {
+	if m.InputRef.InputHash == "" && strings.TrimSpace(m.InputRef.SnapshotID) == "" {
 		return errors.New("runManifest.inputRef must include inputHash or snapshotId")
 	}
 	if m.InputRef.InputHash != "" && !shaRe.MatchString(m.InputRef.InputHash) {
@@ -246,46 +269,53 @@ func ValidateRunManifest(m RunManifest) error {
 	default:
 		return fmt.Errorf("runManifest.determinism.tier invalid: %q", m.Determinism.Tier)
 	}
-	if m.Budget.Scope != "" || m.Budget.Allocated != nil || m.Budget.Consumed != nil || m.Budget.Remaining != nil {
-		if err := validateBudget(m.Budget, "runManifest.budget"); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateBudget(m.Budget, "runManifest.budget", native)
 }
 
 func ValidatePipelineResult(r PipelineResult) error {
-	if !semverRe.MatchString(r.SchemaVersion) {
-		return fmt.Errorf("pipelineResult.schemaVersion must be semver, got %q", r.SchemaVersion)
+	return validatePipelineResult(r, false)
+}
+
+func validatePipelineResult(r PipelineResult, native bool) error {
+	if !protocolV1.MatchString(r.SchemaVersion) {
+		return fmt.Errorf("unsupported pipelineResult.schemaVersion %q", r.SchemaVersion)
 	}
-	if r.RunID == "" {
+	if strings.TrimSpace(r.RunID) == "" {
 		return errors.New("pipelineResult.runId is required")
 	}
 	if r.Pipeline.ID == "" {
 		return errors.New("pipelineResult.pipeline.id is required")
 	}
 	switch r.Status {
-	case "ok", "degraded", "error", "cancelled":
+	case "ok", "degraded":
+	case "error", "cancelled":
+		if r.Error == nil || strings.TrimSpace(r.Error.Code) == "" || strings.TrimSpace(r.Error.Message) == "" || r.Error.Retryable == nil {
+			return fmt.Errorf("pipelineResult.error details required for %s", r.Status)
+		}
+		switch r.Error.Kind {
+		case "invalidArgument", "unauthorized", "forbidden", "notFound", "conflict", "rateLimited", "timeout", "unavailable", "internal":
+		default:
+			return fmt.Errorf("pipelineResult.error.kind invalid: %q", r.Error.Kind)
+		}
 	default:
 		return fmt.Errorf("pipelineResult.status invalid: %q", r.Status)
 	}
-	if r.ManifestRef.RunID == "" || r.ManifestRef.ManifestHash == "" {
-		return errors.New("pipelineResult.manifestRef.runId and manifestHash are required")
+	if r.RunID != r.ManifestRef.RunID {
+		return errors.New("pipelineResult.runId must match manifestRef.runId")
 	}
 	if !shaRe.MatchString(r.ManifestRef.ManifestHash) {
 		return fmt.Errorf("pipelineResult.manifestRef.manifestHash must be sha256:..., got %q", r.ManifestRef.ManifestHash)
 	}
-	if r.Budget.Scope != "" || r.Budget.Allocated != nil || r.Budget.Consumed != nil || r.Budget.Remaining != nil {
-		if err := validateBudget(r.Budget, "pipelineResult.budget"); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateBudget(r.Budget, "pipelineResult.budget", native)
 }
 
 func ValidateJobEnvelope(j JobEnvelope) error {
-	if !semverRe.MatchString(j.SchemaVersion) {
-		return fmt.Errorf("jobEnvelope.schemaVersion must be semver, got %q", j.SchemaVersion)
+	return validateJobEnvelope(j, false)
+}
+
+func validateJobEnvelope(j JobEnvelope, native bool) error {
+	if !protocolV1.MatchString(j.SchemaVersion) {
+		return fmt.Errorf("unsupported jobEnvelope.schemaVersion %q", j.SchemaVersion)
 	}
 	if j.JobID == "" {
 		return errors.New("jobEnvelope.jobId is required")
@@ -298,18 +328,19 @@ func ValidateJobEnvelope(j JobEnvelope) error {
 	default:
 		return fmt.Errorf("jobEnvelope.status invalid: %q", j.Status)
 	}
-	if j.CreatedAt != "" {
+	if !native || j.CreatedAt != "" {
 		if _, err := time.Parse(time.RFC3339, j.CreatedAt); err != nil {
 			return fmt.Errorf("jobEnvelope.createdAt must be RFC3339, got %q", j.CreatedAt)
 		}
 	}
-	if j.UpdatedAt != "" {
+	if !native || j.UpdatedAt != "" {
 		if _, err := time.Parse(time.RFC3339, j.UpdatedAt); err != nil {
 			return fmt.Errorf("jobEnvelope.updatedAt must be RFC3339, got %q", j.UpdatedAt)
 		}
 	}
-	if j.ProfileID == "" {
-		return errors.New("jobEnvelope.profileId is required")
+	cfg := ConfigRef{ProfileID: j.ProfileID, ConfigID: j.ConfigID, ConfigHash: j.ConfigHash}
+	if err := validateConfig(cfg, "jobEnvelope"); err != nil {
+		return err
 	}
 	switch j.SideEffectsMode {
 	case "dryRun", "sandbox", "live":
@@ -317,18 +348,23 @@ func ValidateJobEnvelope(j JobEnvelope) error {
 		return fmt.Errorf("jobEnvelope.sideEffectsMode invalid: %q", j.SideEffectsMode)
 	}
 	if len(j.Runs) == 0 {
+		// A job can be cancelled before its first attempt. A native run
+		// inventory always describes an execution and must retain that run.
+		if !native && j.Runs != nil && j.Status == "cancelled" {
+			return nil
+		}
 		return errors.New("jobEnvelope.runs must not be empty")
 	}
 	for i, run := range j.Runs {
 		if run.Attempt < 1 {
 			return fmt.Errorf("jobEnvelope.runs[%d].attempt must be >= 1", i)
 		}
-		if run.StartedAt != "" {
+		if !native || run.StartedAt != "" {
 			if _, err := time.Parse(time.RFC3339, run.StartedAt); err != nil {
 				return fmt.Errorf("jobEnvelope.runs[%d].startedAt must be RFC3339", i)
 			}
 		}
-		if run.FinishedAt != "" {
+		if !native || run.FinishedAt != "" {
 			if _, err := time.Parse(time.RFC3339, run.FinishedAt); err != nil {
 				return fmt.Errorf("jobEnvelope.runs[%d].finishedAt must be RFC3339", i)
 			}
@@ -339,7 +375,7 @@ func ValidateJobEnvelope(j JobEnvelope) error {
 		if !shaRe.MatchString(run.ManifestRef.ManifestHash) {
 			return fmt.Errorf("jobEnvelope.runs[%d].manifestRef.manifestHash must be sha256:...", i)
 		}
-		if err := ValidatePipelineResult(run.Result); err != nil {
+		if err := validatePipelineResult(run.Result, native); err != nil {
 			return fmt.Errorf("jobEnvelope.runs[%d].result invalid: %w", i, err)
 		}
 		if run.Result.ManifestRef.ManifestHash != run.ManifestRef.ManifestHash || run.Result.ManifestRef.RunID != run.ManifestRef.RunID {
@@ -349,12 +385,15 @@ func ValidateJobEnvelope(j JobEnvelope) error {
 	return nil
 }
 
-func validateBudget(b Budget, path string) error {
+func validateBudget(b Budget, path string, native bool) error {
+	if native && b.Scope == "" && b.Allocated == nil && b.Consumed == nil && b.Remaining == nil && b.Termination.Code == "" && b.Children == nil {
+		return nil
+	}
 	if b.Scope == "" {
 		return fmt.Errorf("%s.scope is required", path)
 	}
-	if b.Allocated == nil || b.Consumed == nil || b.Remaining == nil {
-		return fmt.Errorf("%s must include allocated, consumed, remaining objects", path)
+	if b.Allocated == nil || b.Consumed == nil || b.Remaining == nil || b.Children == nil {
+		return fmt.Errorf("%s must include allocated, consumed, remaining and children", path)
 	}
 	if b.Termination.Code == "" {
 		return fmt.Errorf("%s.termination.code is required", path)
@@ -365,7 +404,7 @@ func validateBudget(b Budget, path string) error {
 		return fmt.Errorf("%s.termination.code invalid: %q", path, b.Termination.Code)
 	}
 	for i, c := range b.Children {
-		if err := validateBudget(c, fmt.Sprintf("%s.children[%d]", path, i)); err != nil {
+		if err := validateBudget(c, fmt.Sprintf("%s.children[%d]", path, i), false); err != nil {
 			return err
 		}
 	}

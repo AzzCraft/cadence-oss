@@ -84,6 +84,21 @@ def _require_str(obj: Dict[str, Any], key: str) -> str:
     return _require(obj, key, str)
 
 
+def _require_nonblank(obj, key):
+    value = _require_str(obj, key)
+    if not value.strip():
+        raise ValueError(f'{key} must not be blank')
+    return value
+
+
+def _validate_config(cfg):
+    _require_nonblank(cfg, 'profileId')
+    if 'configHash' in cfg:
+        _require_sha256(cfg['configHash'], 'configHash')
+    else:
+        _require_nonblank(cfg, 'configId')
+
+
 def _require_obj(obj: Dict[str, Any], key: str) -> Dict[str, Any]:
     return _require(obj, key, dict)
 
@@ -159,8 +174,7 @@ def validate_run_manifest(m: Dict[str, Any]) -> None:
     if 'manifestHash' in m:
         raise ValueError('RunManifest MUST NOT embed manifestHash inside payload')
 
-    _protocol_version(m)
-    _require_str(m, 'runId')
+    _require_nonblank(m, 'runId')
     created = _require_str(m, 'createdAt')
     if not _is_iso_datetime(created):
         raise ValueError('createdAt must be ISO-8601 date-time')
@@ -176,19 +190,14 @@ def validate_run_manifest(m: Dict[str, Any]) -> None:
         if not isinstance(k, str) or not isinstance(v, str):
             raise ValueError('contracts must be map[string]string')
 
-    cfg = _require_obj(m, 'config')
-    _require_str(cfg, 'profileId')
-    if 'configId' not in cfg and 'configHash' not in cfg:
-        raise ValueError('config must have configId or configHash')
-    if 'configHash' in cfg:
-        _require_sha256(cfg['configHash'], 'config.configHash')
+    _validate_config(_require_obj(m, 'config'))
 
     inp = _require_obj(m, 'inputRef')
     _require_str(inp, 'rawInputId')
-    if 'inputHash' not in inp and 'snapshotId' not in inp:
-        raise ValueError('inputRef must have inputHash or snapshotId')
     if 'inputHash' in inp:
         _require_sha256(inp['inputHash'], 'inputRef.inputHash')
+    else:
+        _require_nonblank(inp, 'snapshotId')
 
     _require_enum(_require_str(m, 'sideEffectsMode'), ('dryRun', 'sandbox', 'live'), 'sideEffectsMode')
 
@@ -209,8 +218,7 @@ def validate_run_manifest(m: Dict[str, Any]) -> None:
 def validate_pipeline_result(r: Dict[str, Any]) -> None:
     _protocol_version(r)
     _schema("pipeline_result", r)
-    _protocol_version(r)
-    _require_str(r, 'runId')
+    run_id = _require_nonblank(r, 'runId')
 
     pipe = _require_obj(r, 'pipeline')
     _require_str(pipe, 'id')
@@ -234,18 +242,22 @@ def validate_pipeline_result(r: Dict[str, Any]) -> None:
         validate_diagnostics(r['diagnostics'])
 
     mr = _require_obj(r, 'manifestRef')
-    _require_str(mr, 'runId')
+    if mr['runId'] != run_id:
+        raise ValueError('PipelineResult: runId must match manifestRef.runId')
     _require_sha256(_require_str(mr, 'manifestHash'), 'manifestRef.manifestHash')
 
     # semantic invariant: failure implies error object
-    if status in ('error', 'cancelled') and not r.get('error'):
-        raise ValueError('PipelineResult: status implies error must be present')
+    if status in ('error', 'cancelled'):
+        if not r.get('error'):
+            raise ValueError('PipelineResult: status implies error must be present')
+        _require_nonblank(r['error'], 'code')
+        _require_nonblank(r['error'], 'message')
 
 
 def validate_job_envelope(j: Dict[str, Any]) -> None:
     _protocol_version(j)
     _schema("job_envelope", j)
-    _protocol_version(j)
+    _validate_config(j)
     _require_str(j, 'jobId')
     _require_str(j, 'jobType')
     _require_str(j, 'status')
@@ -333,13 +345,11 @@ def validate_dataset_manifest(m: Dict[str, Any]) -> None:
             raise ValueError(f'splits.{name}.count must be non-negative integer')
 
     # content hash OR snapshot id is required
-    has_hash = 'contentHash' in m
-    has_snap = 'snapshotId' in m
-    if not (has_hash or has_snap):
-        raise ValueError('either contentHash or snapshotId is required')
-    if has_hash:
+    if 'contentHash' in m:
         _require_str(m, 'contentHashMethod')
         _require_sha256(_require_str(m, 'contentHash'), 'contentHash')
+    else:
+        _require_nonblank(m, 'snapshotId')
 
     ar = _require_obj(m, 'artifactRefs')
     if not ar:
@@ -362,7 +372,7 @@ def validate_dataset_manifest(m: Dict[str, Any]) -> None:
 
 def validate_eval_report(e: Dict[str, Any]) -> None:
     """Lightweight EvalReport validator (stdlib-only)."""
-    _require_str(e, 'schemaVersion')
+    _protocol_version(e)
     _require_str(e, 'evalId')
     run_at = _require_str(e, 'runAt')
     if not _is_iso_datetime(run_at):
