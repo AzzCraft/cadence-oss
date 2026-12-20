@@ -184,6 +184,9 @@ def test_legacy_conversion_and_current_schema_agree():
     with pytest.raises(ValueError): validate.validate_job_envelope(incomplete)
     job.update(createdAt='2026-04-08T09:00:00Z', updatedAt='2026-04-08T09:00:00Z', profileId='TEST', sideEffectsMode='dryRun')
     job['runs'][0].update(startedAt='2026-04-08T09:00:00Z', finishedAt='2026-04-08T09:00:00Z')
+    with pytest.raises(ValueError, match='configId'):
+        validate.validate_job_envelope(migrate.migrate_legacy_job_envelope(job))
+    job['configId'] = 'cfg_legacy'
     validate.validate_job_envelope(migrate.migrate_legacy_job_envelope(job))
 
 
@@ -220,7 +223,7 @@ def test_nested_pipeline_results_use_complete_validator_and_cli(tmp_path):
         elif defect == 'runId': child['manifestRef']['runId'] = 'other'
         elif defect == 'hash': child['manifestRef']['manifestHash'] = 'sha256:'+'a'*64
         valid = defect in ('valid', 'no-output')
-        direct_valid = valid or defect in ('runId', 'hash')
+        direct_valid = valid or defect == 'hash'
         if direct_valid: validate_pipeline_result(child)
         else:
             with pytest.raises(ValueError): validate_pipeline_result(child)
@@ -230,6 +233,72 @@ def test_nested_pipeline_results_use_complete_validator_and_cli(tmp_path):
         (tmp_path/'job-envelope.json').write_text(json.dumps(case))
         run = subprocess.run([sys.executable, str(ROOT/'tools/validate_artifacts.py'), '--profile', 'protocol/v1', str(tmp_path)], capture_output=True, text=True)
         assert (run.returncode == 0) is valid, (defect, run.stdout, run.stderr)
+
+
+def test_job_envelope_requires_config_and_per_attempt_identity():
+    from copy import deepcopy
+    import pytest
+    from tools.validate import validate_job_envelope
+
+    job = json.loads((ROOT/'fixtures/job_envelope/valid/basic.json').read_text())
+    validate_job_envelope(job)
+    validate_job_envelope(dict(job, status='cancelled', runs=[]))
+    incomplete = deepcopy(job['runs'][0])
+    incomplete.pop('result')
+    with pytest.raises(ValueError, match='result'):
+        validate_job_envelope(dict(job, status='cancelled', runs=[incomplete]))
+    job.pop('configId')
+    for invalid in (job, dict(job, configId='  ')):
+        with pytest.raises(ValueError, match='configId'):
+            validate_job_envelope(invalid)
+    job['configHash'] = 'sha256:' + 'a' * 64
+    retry = deepcopy(job['runs'][0])
+    retry['attempt'] = 2
+    retry['manifestRef']['runId'] = retry['result']['manifestRef']['runId'] = 'retry'
+    job['runs'].append(retry)
+    with pytest.raises(ValueError, match='runId'):
+        validate_job_envelope(job)
+    retry['result']['runId'] = 'retry'
+    validate_job_envelope(job)
+
+
+def test_error_details_preserve_explicit_false_and_reject_missing_values():
+    import pytest
+    from tools.validate import validate_pipeline_result
+
+    result = json.loads((ROOT/'fixtures/pipeline_result/valid/basic.json').read_text())
+    error = dict(code='timeout', kind='timeout', message='Time limit reached', retryable=False)
+    for status in ('error', 'cancelled'):
+        validate_pipeline_result(dict(result, status=status, error=error))
+        for invalid in (dict(error, code=' '), dict(error, message=''), dict(error, kind='other'),
+                        {k: v for k, v in error.items() if k != 'retryable'}):
+            with pytest.raises(ValueError):
+                validate_pipeline_result(dict(result, status=status, error=invalid))
+
+
+def test_run_and_dataset_identifiers_and_eval_protocol_version():
+    import pytest
+    from tools.validate import validate_run_manifest, validate_dataset_manifest, validate_eval_report
+
+    manifest = json.loads((ROOT/'fixtures/run_manifest/valid/basic.json').read_text())
+    with pytest.raises(ValueError, match='configId'):
+        validate_run_manifest(dict(manifest, config=dict(manifest['config'], configId=' ')))
+    manifest['inputRef'].pop('inputHash')
+    dataset = json.loads((ROOT/'fixtures/dataset_manifest/valid/basic.json').read_text())
+    dataset.pop('contentHash')
+    dataset.pop('contentHashMethod')
+    for snapshot in ('', '  ', 'snapshot-1'):
+        manifest['inputRef']['snapshotId'] = dataset['snapshotId'] = snapshot
+        for check, value in ((validate_run_manifest, manifest), (validate_dataset_manifest, dataset)):
+            if snapshot.strip():
+                check(value)
+            else:
+                with pytest.raises(ValueError, match='snapshotId'):
+                    check(value)
+    report = json.loads((ROOT/'fixtures/eval_report/valid/basic.json').read_text())
+    validate_eval_report(report)
+    with pytest.raises(ValueError, match='unsupported'):
+        validate_eval_report(dict(report, schemaVersion='9.0.0'))
 
 
 def test_migration_cli_preserves_decimal_and_migrates_nested_legacy(tmp_path):

@@ -19,8 +19,23 @@ registry = Registry().with_resources(resources)
 
 def validate(name, value):
     Draft202012Validator(schemas[name], registry=registry, format_checker=FormatChecker()).validate(value)
-    if name == "pipeline_result" and value["status"] in {"error", "cancelled"} and not value.get("error"):
-        raise ValueError("PipelineResult status implies error must be present")
+    if name in {"run_manifest", "pipeline_result", "job_envelope"} and not value["schemaVersion"].startswith("1."):
+        raise ValueError("unsupported protocol schemaVersion")
+    if name in {"run_manifest", "job_envelope"}:
+        cfg = value["config"] if name == "run_manifest" else value
+        if not cfg["profileId"].strip() or not (cfg.get("configHash") or cfg.get("configId", "").strip()):
+            raise ValueError("profileId and either configId or configHash are required")
+    if name == "run_manifest":
+        ref = value["inputRef"]
+        if not (ref.get("inputHash") or ref.get("snapshotId", "").strip()):
+            raise ValueError("inputHash or snapshotId is required")
+    if name == "pipeline_result":
+        if not value["runId"].strip() or value["runId"] != value["manifestRef"]["runId"]:
+            raise ValueError("PipelineResult runId must match manifestRef.runId")
+        if value["status"] in {"error", "cancelled"}:
+            error = value.get("error")
+            if not error or not error["code"].strip() or not error["message"].strip():
+                raise ValueError("PipelineResult status implies error must be present with a code and message")
     if name == "job_envelope":
         for run in value["runs"]:
             validate("pipeline_result", run["result"])

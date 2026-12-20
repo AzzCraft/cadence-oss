@@ -83,5 +83,6 @@
   "status": "succeeded",
   "updatedAt": "2026-01-23T10:00:02Z",
   "profileId": "dev",
+  "configId": "cfg_01HZDEMO",
   "sideEffectsMode": "dryRun"
 }

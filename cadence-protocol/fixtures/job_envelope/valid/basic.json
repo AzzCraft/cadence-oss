@@ -3,6 +3,7 @@
   "jobId": "job_fixture",
   "jobType": "verify",
   "profileId": "default",
+  "configId": "cfg_fixture",
   "sideEffectsMode": "dryRun",
   "status": "succeeded",
   "createdAt": "2026-04-08T09:00:00Z",

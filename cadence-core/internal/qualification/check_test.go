@@ -755,7 +755,7 @@ func TestApprovedSameGateMatrixRequiresEveryExactSourceSlot(t *testing.T) {
 }
 
 func TestReportFlagsCannotDowngradeApprovedRequiredSlot(t *testing.T) {
-	for _, kind := range []string{"expected-false", "report-only", "empty-success", "skipped", "error", "not_run", "fail"} {
+	for _, kind := range []string{"expected-false", "report-only", "empty-success", "omitted-policy", "skipped", "error", "not_run", "fail"} {
 		t.Run(kind, func(t *testing.T) {
 			f := setup(t)
 			row := f.evidence["results"].([]any)[0].(map[string]any)
@@ -772,10 +772,14 @@ func TestReportFlagsCannotDowngradeApprovedRequiredSlot(t *testing.T) {
 				gate["expected"] = false
 			case "report-only":
 				gate["enforcementClass"] = "report_only"
-			case "empty-success":
+			case "empty-success", "omitted-policy":
 				gate["executed"] = true
 				gate["outcome"] = "pass"
 				gate["artifactCount"] = int64(0)
+				if kind == "omitted-policy" {
+					delete(gate, "failureOnNoResults")
+					row["artifactDigests"] = map[string]any{}
+				}
 			default:
 				gate["outcome"] = kind
 			}

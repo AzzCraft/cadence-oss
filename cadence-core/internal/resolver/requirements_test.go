@@ -1098,6 +1098,31 @@ func TestExistingProfileConditionsDoNotBecomeExemptions(t *testing.T) {
 	}
 }
 
+func TestMixedProjectIncludesActualHeadlessSurfaces(t *testing.T) {
+	input := leafRequest(t)
+	for _, headless := range []bool{false, true} {
+		setFacts(input, map[string]any{
+			"profile.standard_ui": true, "profile.headless": false, "profile.hfvi": false,
+			"surface.ui": true, "surface.headless": headless, "surface.hfvi": false,
+		})
+		states := leafStates(t, input)
+		want := "false"
+		if headless {
+			want = "true"
+		}
+		for _, name := range []string{"headless-operator-surface", "headless-cli-api-surfaces",
+			"headless-job-runtime-surfaces", "headless-packet-export-surfaces"} {
+			if got := states["das.core.profile."+name]; got != want {
+				t.Errorf("surface.headless=%t: %s = %s, want %s", headless, name, got, want)
+			}
+		}
+		if states["das.core.profile.ui-spec"] != "true" || states["das.core.profile.headless-note"] != "false" ||
+			states["das.core.profile.headless-no-screen-reason"] != "false" {
+			t.Fatal("a project with screens must retain its UI documentation profile")
+		}
+	}
+}
+
 func TestLegacyDefaultsDoNotSupplyGovernedFactsOrWaiveNewAdoption(t *testing.T) {
 	input := leafRequest(t)
 	for _, adopted := range []bool{false, true} {

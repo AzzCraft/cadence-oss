@@ -339,13 +339,7 @@ func verifyNative(bundlePath, profile string) error {
 	if err = readRootJSON(root, "job-envelope.json", &job); err != nil {
 		return err
 	}
-	if err = evidence.ValidateRunManifest(manifest); err != nil {
-		return err
-	}
-	if err = evidence.ValidatePipelineResult(result); err != nil {
-		return err
-	}
-	if err = evidence.ValidateJobEnvelope(job); err != nil {
+	if err = evidence.ValidateNativeRecords(manifest, result, job); err != nil {
 		return err
 	}
 	if manifest.RunID == "" || result.RunID != manifest.RunID || result.ManifestRef.RunID != manifest.RunID || len(job.Runs) == 0 {
