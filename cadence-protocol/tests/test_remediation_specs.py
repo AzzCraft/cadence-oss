@@ -243,6 +243,8 @@ def test_job_envelope_requires_config_and_per_attempt_identity():
     job = json.loads((ROOT/'fixtures/job_envelope/valid/basic.json').read_text())
     validate_job_envelope(job)
     validate_job_envelope(dict(job, status='cancelled', runs=[]))
+    with pytest.raises(ValueError, match='succeeded'):
+        validate_job_envelope(dict(job, status='succeeded', runs=[]))
     incomplete = deepcopy(job['runs'][0])
     incomplete.pop('result')
     with pytest.raises(ValueError, match='result'):

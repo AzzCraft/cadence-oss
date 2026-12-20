@@ -210,6 +210,10 @@ class ContractsHubRemediationSpecTests(unittest.TestCase):
         contracts = ROOT / "contracts"
         validate = runpy.run_path(str(contracts / "scripts/verify.py"))["validate"]
         job = json.loads((contracts / "fixtures/job_envelope/valid/basic.json").read_text())
+        validate("job_envelope", job)
+        validate("job_envelope", dict(job, status="cancelled", runs=[]))
+        with self.assertRaisesRegex(ValueError, "succeeded"):
+            validate("job_envelope", dict(job, status="succeeded", runs=[]))
         with self.assertRaisesRegex(ValueError, "configId"):
             validate("job_envelope", dict(job, configId=" "))
         with self.assertRaisesRegex(ValueError, "unsupported"):

@@ -50,6 +50,10 @@ func TestProtocolJobAttempts(t *testing.T) {
 	if err := ValidateJobEnvelope(beforeStart); err != nil {
 		t.Fatalf("cancelled before starting: %v", err)
 	}
+	beforeStart.Status = "succeeded"
+	if ValidateJobEnvelope(beforeStart) == nil {
+		t.Fatal("accepted success without a run")
+	}
 	job.ConfigID = ""
 	if ValidateJobEnvelope(job) == nil {
 		t.Fatal("accepted job without configuration")

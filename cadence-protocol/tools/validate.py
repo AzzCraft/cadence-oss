@@ -267,6 +267,8 @@ def validate_job_envelope(j: Dict[str, Any]) -> None:
             raise ValueError(f'{t} must be ISO date-time')
 
     runs = _require(j, 'runs', list)
+    if j['status'] == 'succeeded' and not runs:
+        raise ValueError('JobEnvelope: succeeded requires at least one run')
     for run in runs:
         if not isinstance(run, dict):
             raise ValueError('runs[] must be object')
