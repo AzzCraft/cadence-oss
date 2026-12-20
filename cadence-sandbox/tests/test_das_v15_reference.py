@@ -77,6 +77,22 @@ class ReferenceInputs(unittest.TestCase):
             config=controller.EngineConfig('/usr/bin/docker','0'*64,'/run/docker.sock',image,'daemon')
             with self.assertRaises(controller.ReferenceError):controller.Controller(config)
 
+    def test_reference_reports_include_actual_toolchain(self):
+        from jsonschema import Draft202012Validator, FormatChecker
+        schema = Path(__file__).resolve().parents[2] / 'cadence-core/internal/qualification/verify_report.schema.json'
+        validate = Draft202012Validator(json.loads(schema.read_bytes()), format_checker=FormatChecker()).validate
+        control = controller.Controller.__new__(controller.Controller)
+        good = dict(failureType=None, domainTerminated=True, snapshotUnchanged=True,
+                    exitCode=0, candidateStdout=b'expected', selectedImageId='sha256:' + 'a'*64)
+        for outcome, changes in [('pass', {}), ('fail', {'exitCode': 1}), ('error', {'failureType': 'TimeoutError'})]:
+            with self.subTest(outcome=outcome), patch.object(control, 'run', return_value=dict(good, **changes)):
+                report, _ = control.verify_output(self.root, expected_snapshot='0'*64, expected_stdout=b'expected',
+                    standard_version='1.5.0-beta.2', repo_id='TEST-product', build_ref='TEST-run',
+                    repo_sha='0'*40, gate_id='TEST-gate')
+                validate(report)
+                self.assertEqual(report['overallOutcome'], outcome)
+                self.assertIn(good['selectedImageId'], [item['version'] for item in report['toolchain']])
+
     def test_report_cannot_accept_missing_or_type_confused_native_observations(self):
         # Boundary fault injection, not evidence of an actual native run.
         control=controller.Controller.__new__(controller.Controller)

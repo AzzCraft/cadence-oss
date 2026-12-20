@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import selectors
@@ -393,7 +394,11 @@ class Controller:
             outcome = 'fail'
         else:
             outcome = 'pass'
+        toolchain = [dict(name='controller-python', version=platform.python_version())]
+        if observation.get('selectedImageId'):
+            toolchain.append(dict(name='runtime-image', version=observation['selectedImageId']))
         report = dict(schemaVersion='1.0.0', standardManifestVersion=standard_version,
+            toolchain=toolchain,
             repoId=repo_id, mode='custom', buildRef=build_ref, repoSha=repo_sha,
             startedAt=started, endedAt=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
             overallOutcome=outcome, gates=[dict(gateId=gate_id, cadence='pr_blocking',

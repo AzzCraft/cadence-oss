@@ -299,6 +299,11 @@ def test_run_and_dataset_identifiers_and_eval_protocol_version():
                     check(value)
     report = json.loads((ROOT/'fixtures/eval_report/valid/basic.json').read_text())
     validate_eval_report(report)
+    validate_eval_report(dict(report, artifacts={'fullReportRef': 'urn:test', 'c12': {'samples': 6}}))
+    for key in ('samplesRef', 'fullReportRef'):
+        for bad in ('', 1, {}):
+            with pytest.raises(ValueError):
+                validate_eval_report(dict(report, artifacts={key: bad}))
     with pytest.raises(ValueError, match='unsupported'):
         validate_eval_report(dict(report, schemaVersion='9.0.0'))
 

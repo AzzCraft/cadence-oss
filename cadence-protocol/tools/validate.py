@@ -404,9 +404,9 @@ def validate_eval_report(e: Dict[str, Any]) -> None:
                 raise ValueError(f'thresholds[{k}] must be number')
     if 'artifacts' in e:
         arts = _require_obj(e, 'artifacts')
-        for k, v in arts.items():
-            if not isinstance(v, str) or not v:
-                raise ValueError(f'artifacts[{k}] must be string')
+        for key in ('fullReportRef', 'samplesRef'):
+            if key in arts:
+                _require_nonblank(arts, key)
     if 'diagnostics' in e:
         validate_diagnostics(e['diagnostics'])
 
