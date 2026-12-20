@@ -37,6 +37,8 @@ def validate(name, value):
             if not error or not error["code"].strip() or not error["message"].strip():
                 raise ValueError("PipelineResult status implies error must be present with a code and message")
     if name == "job_envelope":
+        if value["status"] == "succeeded" and not value["runs"]:
+            raise ValueError("JobEnvelope: succeeded requires at least one run")
         for run in value["runs"]:
             validate("pipeline_result", run["result"])
             if run["manifestRef"] != run["result"]["manifestRef"]:
