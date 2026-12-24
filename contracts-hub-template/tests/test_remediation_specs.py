@@ -220,6 +220,15 @@ class ContractsHubRemediationSpecTests(unittest.TestCase):
             validate("job_envelope", dict(job, schemaVersion="9.0.0"))
         result = job["runs"][0]["result"]
         error = dict(code="timeout", kind="timeout", message="Time limit reached", retryable=False)
+        first = job["runs"][0]
+        failed = dict(first, result=dict(result, status="error", error=error))
+        with self.assertRaisesRegex(ValueError, "attempt"):
+            validate("job_envelope", dict(job, runs=[failed, first]))
+        with self.assertRaisesRegex(ValueError, "runId"):
+            validate("job_envelope", dict(job, runs=[failed, dict(first, attempt=2)]))
+        ref = dict(first["manifestRef"], runId="retry")
+        retry = dict(first, attempt=2, manifestRef=ref, result=dict(result, runId="retry", manifestRef=ref))
+        validate("job_envelope", dict(job, runs=[failed, retry]))
         validate("pipeline_result", dict(result, status="cancelled", error=error))
         for field in ("code", "message"):
             with self.assertRaisesRegex(ValueError, "error"):

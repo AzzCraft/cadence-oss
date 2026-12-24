@@ -211,10 +211,13 @@ def test_nested_pipeline_results_use_complete_validator_and_cli(tmp_path):
     from tools.validate import validate_job_envelope, validate_pipeline_result
 
     job = json.loads((ROOT/'fixtures/job_envelope/valid/basic.json').read_text())
-    job['runs'].append(deepcopy(job['runs'][0]))
+    retry = deepcopy(job['runs'][0])
+    retry['attempt'] = 2
+    retry['manifestRef']['runId'] = retry['result']['manifestRef']['runId'] = retry['result']['runId'] = 'retry'
+    job['runs'].append(retry)
     for filename, fixture in [('run-manifest.json', 'run_manifest'), ('pipeline-result.json', 'pipeline_result')]:
         (tmp_path/filename).write_bytes((ROOT/'fixtures'/fixture/'valid/basic.json').read_bytes())
-    for defect in ['valid', 'no-output', 'error', 'cancelled', 'version', 'runId', 'hash']:
+    for defect in ['valid', 'no-output', 'error', 'cancelled', 'version', 'runId', 'hash', 'duplicate']:
         case = deepcopy(job)
         child = case['runs'][1]['result']
         if defect == 'no-output': child.pop('output', None)
@@ -222,8 +225,9 @@ def test_nested_pipeline_results_use_complete_validator_and_cli(tmp_path):
         elif defect == 'version': child['schemaVersion'] = '2.0.0'
         elif defect == 'runId': child['manifestRef']['runId'] = 'other'
         elif defect == 'hash': child['manifestRef']['manifestHash'] = 'sha256:'+'a'*64
+        elif defect == 'duplicate': case['runs'][1]['attempt'] = 1
         valid = defect in ('valid', 'no-output')
-        direct_valid = valid or defect == 'hash'
+        direct_valid = valid or defect in ('hash', 'duplicate')
         if direct_valid: validate_pipeline_result(child)
         else:
             with pytest.raises(ValueError): validate_pipeline_result(child)
@@ -233,6 +237,29 @@ def test_nested_pipeline_results_use_complete_validator_and_cli(tmp_path):
         (tmp_path/'job-envelope.json').write_text(json.dumps(case))
         run = subprocess.run([sys.executable, str(ROOT/'tools/validate_artifacts.py'), '--profile', 'protocol/v1', str(tmp_path)], capture_output=True, text=True)
         assert (run.returncode == 0) is valid, (defect, run.stdout, run.stderr)
+
+
+def test_job_envelope_rejects_duplicate_attempts_and_run_ids():
+    from copy import deepcopy
+    import pytest
+    from tools.validate import validate_job_envelope
+
+    job = json.loads((ROOT/'examples/job_envelope.example.json').read_text())
+    first = deepcopy(job['runs'][0])
+    job['runs'].insert(0, first)
+    with pytest.raises(ValueError, match='attempt'):
+        validate_job_envelope(job)
+    first['result'].pop('output')
+    first['result'].update(status='error', error=dict(
+        code='timeout', kind='timeout', message='Time limit reached', retryable=True))
+    with pytest.raises(ValueError, match='attempt'):
+        validate_job_envelope(job)
+    retry = job['runs'][1]
+    retry['attempt'] = 2
+    with pytest.raises(ValueError, match='runId'):
+        validate_job_envelope(job)
+    retry['manifestRef']['runId'] = retry['result']['manifestRef']['runId'] = retry['result']['runId'] = 'retry'
+    validate_job_envelope(job)
 
 
 def test_job_envelope_requires_config_and_per_attempt_identity():
