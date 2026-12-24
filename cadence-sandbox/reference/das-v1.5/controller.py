@@ -376,7 +376,7 @@ class Controller:
         """
         metadata = (standard_version, repo_id, build_ref, repo_sha, gate_id)
         if (type(expected_stdout) is not bytes or len(expected_stdout) > MAX_OUTPUT
-                or any(type(value) is not str or not 1 <= len(value.encode('utf-8')) <= 128
+                or any(type(value) is not str or not value.strip() or len(value.encode('utf-8')) > 128
                        or any(ord(char) < 32 or ord(char) == 127 for char in value)
                        for value in metadata)):
             raise ReferenceError('bounded installed output assertion and report metadata required')

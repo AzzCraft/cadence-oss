@@ -37,12 +37,17 @@ def validate(name, value):
             if not error or not error["code"].strip() or not error["message"].strip():
                 raise ValueError("PipelineResult status implies error must be present with a code and message")
     if name == "job_envelope":
-        if value["status"] == "succeeded" and not value["runs"]:
+        runs = value["runs"]
+        if value["status"] == "succeeded" and not runs:
             raise ValueError("JobEnvelope: succeeded requires at least one run")
-        for run in value["runs"]:
+        for run in runs:
             validate("pipeline_result", run["result"])
             if run["manifestRef"] != run["result"]["manifestRef"]:
                 raise ValueError("JobEnvelope manifest refs must match")
+        if len({run["attempt"] for run in runs}) != len(runs):
+            raise ValueError("JobEnvelope: duplicate attempt number")
+        if len({run["manifestRef"]["runId"] for run in runs}) != len(runs):
+            raise ValueError("JobEnvelope: duplicate runId")
     if name == "payment" and (len(value["currency"]) != 3 or not value["currency"].isascii() or not value["currency"].isalpha() or value["currency"] != value["currency"].upper()):
         raise ValueError("currency must be 3-letter uppercase")
 

@@ -279,6 +279,10 @@ def validate_job_envelope(j: Dict[str, Any]) -> None:
             rr = (res.get('manifestRef') or {})
             if isinstance(rr, dict) and mr != rr:
                 raise ValueError('JobEnvelope: runs[].manifestRef must match runs[].result.manifestRef')
+    if len({run['attempt'] for run in runs}) != len(runs):
+        raise ValueError('JobEnvelope: duplicate attempt number')
+    if len({run['manifestRef']['runId'] for run in runs}) != len(runs):
+        raise ValueError('JobEnvelope: duplicate runId')
 
 
 def validate_payment(p: Dict[str, Any]) -> None:

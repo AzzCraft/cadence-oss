@@ -79,6 +79,13 @@ func TestProtocolJobAttempts(t *testing.T) {
 		}
 	}
 	for name, edit := range map[string]func(*JobEnvelope){
+		"copied run":        func(j *JobEnvelope) { j.Runs[1] = j.Runs[0] },
+		"duplicate attempt": func(j *JobEnvelope) { j.Runs[1].Attempt = j.Runs[0].Attempt },
+		"duplicate runId": func(j *JobEnvelope) {
+			id := j.Runs[0].Result.RunID
+			r := &j.Runs[1]
+			r.ManifestRef.RunID, r.Result.ManifestRef.RunID, r.Result.RunID = id, id, id
+		},
 		"version":           func(j *JobEnvelope) { j.SchemaVersion = "9.0.0" },
 		"empty code":        func(j *JobEnvelope) { j.Runs[0].Result.Error.Code = " " },
 		"unknown kind":      func(j *JobEnvelope) { j.Runs[0].Result.Error.Kind = "other" },

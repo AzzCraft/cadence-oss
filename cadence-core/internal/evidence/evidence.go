@@ -355,6 +355,8 @@ func validateJobEnvelope(j JobEnvelope, native bool) error {
 		}
 		return errors.New("jobEnvelope.runs must not be empty")
 	}
+	attempts := make(map[int]bool, len(j.Runs))
+	runIDs := make(map[string]bool, len(j.Runs))
 	for i, run := range j.Runs {
 		if run.Attempt < 1 {
 			return fmt.Errorf("jobEnvelope.runs[%d].attempt must be >= 1", i)
@@ -381,6 +383,14 @@ func validateJobEnvelope(j JobEnvelope, native bool) error {
 		if run.Result.ManifestRef.ManifestHash != run.ManifestRef.ManifestHash || run.Result.ManifestRef.RunID != run.ManifestRef.RunID {
 			return fmt.Errorf("jobEnvelope.runs[%d] manifestRef mismatch between run and result", i)
 		}
+		if attempts[run.Attempt] {
+			return fmt.Errorf("jobEnvelope.runs[%d] duplicate attempt number", i)
+		}
+		if runIDs[run.ManifestRef.RunID] {
+			return fmt.Errorf("jobEnvelope.runs[%d] duplicate runId", i)
+		}
+		attempts[run.Attempt] = true
+		runIDs[run.ManifestRef.RunID] = true
 	}
 	return nil
 }

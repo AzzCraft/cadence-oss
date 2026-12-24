@@ -117,7 +117,9 @@ class ReferenceInputs(unittest.TestCase):
             standard_version='1.5.0-beta.1',repo_id='TEST-product',
             build_ref='TEST-run',repo_sha='0'*40,gate_id='TEST-gate')
         for name,value in (('expected_stdout','expected\n'),('expected_stdout',b'x'*(controller.MAX_OUTPUT+1)),
-                           ('gate_id',''),('repo_id','forged\nPASS'),('build_ref','x'*129)):
+                           ('gate_id',''),('repo_id','forged\nPASS'),('build_ref','x'*129),
+                           ('standard_version',' '),('repo_id',' '),('build_ref','  '),
+                           ('repo_sha',' '),('gate_id','\u3000')):
             with self.subTest(name=name),patch.object(control,'run') as run:
                 with self.assertRaises(controller.ReferenceError):control.verify_output(self.root,**dict(arguments,**{name:value}))
                 run.assert_not_called()
